@@ -10,9 +10,10 @@ app.secret_key = '12345'
 
 app.config['MYSQL_HOST'] = 'localhost'
 app.config['MYSQL_USER'] = 'root'
-app.config['MYSQL_PASSWORD'] = 'J03971@j03338'
-# app.config['MYSQL_PASSWORD'] = 'aaaaaa'
+app.config['MYSQL_PASSWORD'] = ''
 app.config['MYSQL_DB'] = 'lms'
+
+
   
 mysql = MySQL(app)
 
@@ -89,182 +90,89 @@ def profile():
 def searchbook():
     update_fine()
     update_reserve()
+
     if request.method == 'POST':
+        
+        title = request.form.get("title", "").strip()
+        author = request.form.get("author", "").strip()
+        genre = request.form.get("genre", "").strip()
+        isbn = request.form.get("isbn", "").strip()   # no int() here
 
-        title = request.form.get("title")
-        author = request.form['author']
-        genre = request.form['genre']
-        isbn = int(request.form['isbn'])
         cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-        if title == "" and author == "" and genre == "" and isbn == "":
-            cur.execute(
-                'SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book')
-            result = cur.fetchall()
 
-        elif title != "":
-            if author == "" and genre == "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre,shelf_Id FROM book where title LIKE '%{}%'".format(title)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author == "" and genre == "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where title LIKE '%{}%' and isbn <= '%{}%' ".format(title,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author == "" and genre != "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where title LIKE '%{}%' and genre LIKE '%{}%' ".format(title,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author == "" and genre != "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where title LIKE '%{}%' and genre LIKE '%{}%' and isbn <= '%{}%' ".format(title,genre,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre == "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where title LIKE '%{}%' and author LIKE '%{}%'".format(title,author)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre == "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where title LIKE '%{}%' and author LIKE '%{}%' and isbn <= '%{}%' ".format(title,author,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre != "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, shelf_Id, genre FROM book where title LIKE '%{}%' and author LIKE '%{}%' and genre LIKE '%{}%' ".format(title,author,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre != "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, shelf_Id, genre FROM book where title LIKE '%{}%' and author LIKE '%{}%' and genre LIKE '%{}%' and isbn <= '%{}%' ".format(title,author,genre,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
+        # Base query
+        query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book WHERE 1=1"
+        params = []
 
-        elif title == "" and author!="":
-            if genre == "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where author LIKE '%{}%'".format(author)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre == "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where author LIKE '%{}%' and isbn <= '%{}%' ".format(author,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where author LIKE '%{}%' and genre LIKE '%{}%' ".format(author,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where genre LIKE '%{}%' and author LIKE '%{}%' and isbn <= '%{}%' ".format(genre,author,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
+        # Dynamically add filters
+        if title:
+            query += " AND LOWER(title) LIKE %s"
+            params.append(f"%{title.lower()}%")
+        
+        if author:
+            query += " AND LOWER(author) LIKE %s"
+            params.append(f"%{author.lower()}%")
+        
+        if genre:
+            query += " AND LOWER(genre) LIKE %s"
+            params.append(f"%{genre.lower()}%")
+        
+        if isbn:
+            query += " AND LOWER(ISBN) LIKE %s"
+            params.append(f"%{isbn.lower()}%")
 
-        elif title == "" and author == "":
-            if genre == "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where isbn <= '%{}%'".format(isbn)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn == "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where genre LIKE '%{}%'".format(genre)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn != "":
-                query = "SELECT ISBN, title, author, year_of_publication, genre, shelf_Id FROM book where isbn <= '%{}%' and genre LIKE '%{}%' ".format(isbn,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-        mysql.connection.commit()
+        cur.execute(query, params)
+        result = cur.fetchall()
         cur.close()
+
         if result:
             return render_template('home.html', detail=result, msg="Result for the search", username="", email="")
         else:
             return render_template('home.html', detail="No records found", username="", email="")
+    
     else:
         return render_template('home.html', username="", email="")
 
 
-@app.route("/search_book_user", methods=['GET', 'POST'])
+@app.route("/search_book_user", methods=['POST'])
 def search_book_user():
     update_fine()
     update_reserve()
-    if request.method == 'POST':
 
-        title = request.form.get("title")
-        author = request.form['author']
-        genre = request.form['genre']
-        isbn = request.form['isbn']
-        cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-        if title == "" and author == "" and genre == "" and isbn == "":
-            cur.execute(
-                'SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book')
-            result = cur.fetchall()
+    title  = request.form.get("title", "").strip().lower()
+    author = request.form.get("author", "").strip().lower()
+    genre  = request.form.get("genre", "").strip().lower()
+    isbn   = request.form.get("isbn", "").strip().lower()
 
-        elif title != "":
-            if author == "" and genre == "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%'".format(title)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author == "" and genre == "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and isbn LIKE '%{}%' ".format(title,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author == "" and genre != "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and genre LIKE '%{}%' ".format(title,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author == "" and genre != "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and genre LIKE '%{}%' and isbn LIKE '%{}%' ".format(title,genre,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre == "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and author LIKE '%{}%'".format(title,author)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre == "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and author LIKE '%{}%' and isbn LIKE '%{}%' ".format(title,author,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre != "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and author LIKE '%{}%' and genre LIKE '%{}%' ".format(title,author,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif author != "" and genre != "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where title LIKE '%{}%' and author LIKE '%{}%' and genre LIKE '%{}%' and isbn LIKE '%{}%' ".format(title,author,genre,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
+    cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
 
-        elif title == "" and author!="":
-            if genre == "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where author LIKE '%{}%'".format(author)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre == "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where author LIKE '%{}%' and isbn LIKE '%{}%' ".format(author,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where author LIKE '%{}%' and genre LIKE '%{}%' ".format(author,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where genre LIKE '%{}%' and author LIKE '%{}%' and isbn LIKE '%{}%' ".format(genre,author,isbn) 
-                cur.execute(query)
-                result = cur.fetchall()
+    query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book WHERE 1=1"
+    params = []
 
-        elif title == "" and author == "":
-            if genre == "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where isbn LIKE '%{}%'".format(isbn)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn == "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre, book_shelf_status, book_reserve_status FROM book where genre LIKE '%{}%'".format(genre)
-                cur.execute(query)
-                result = cur.fetchall()
-            elif genre != "" and isbn != "":
-                query = "SELECT accession_number, ISBN, title, author, year_of_publication, genre,book_shelf_status, book_reserve_status FROM book where isbn LIKE '%{}%' and genre LIKE '%{}%' ".format(isbn,genre) 
-                cur.execute(query)
-                result = cur.fetchall()
-        mysql.connection.commit()
-        cur.close()
-        if result:
-            return render_template('search_book_user.html', detail=result, msg="Result for the search", username="", email="")
-        else:
-            return render_template('search_book_user.html', detail="No records found", username="", email="")
+    if title:
+        query += " AND LOWER(title) LIKE %s"
+        params.append("%" + title + "%")
+
+    if author:
+        query += " AND LOWER(author) LIKE %s"
+        params.append("%" + author + "%")
+
+    if genre:
+        query += " AND LOWER(genre) LIKE %s"
+        params.append("%" + genre + "%")
+
+    if isbn:
+        query += " AND LOWER(ISBN) LIKE %s"
+        params.append("%" + isbn + "%")
+
+    cur.execute(query, params)
+    result = cur.fetchall()
+    cur.close()
+
+    if result:
+        return render_template('search_book_user.html', detail=result, msg="Result for the search")
     else:
-        return render_template('search_book_user.html')
+        return render_template('search_book_user.html', detail=[], msg="No records found")
 
 
 @app.route("/search_book_lib", methods=['GET', 'POST'])

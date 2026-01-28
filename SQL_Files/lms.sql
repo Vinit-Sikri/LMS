@@ -1,5 +1,4 @@
-create database lms;
-use lms;
+
 create table users(
 U_ID int primary key auto_increment,
 name varchar(100) not null,
